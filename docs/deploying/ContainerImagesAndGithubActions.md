@@ -42,15 +42,15 @@ Click [here](https://github.com/openwallet-foundation/acapy/pkgs/container/acapy
 
 The following is the ACA-Py container images tagging format:
 
-**Regular Releases** (e.g., `1.6.2`):
- - `py3.12-1.6.2` - Python version specific tag
- - `1.6.2` - Semantic version tag
+**Regular Releases** (e.g., `1.6.3`):
+ - `py3.12-1.6.3` - Python version specific tag
+ - `1.6.3` - Semantic version tag
  - `1.6` - Major.minor tag (moves to latest patch release)
  - `latest` - Only assigned if this is the highest semantic version
 
-**Release Candidates** (e.g., `1.6.2rc0`):
- - `py3.12-1.6.2rc0` - Python version specific RC tag
- - `1.6.2rc0` - Semantic version RC tag
+**Release Candidates** (e.g., `1.6.3rc0`):
+ - `py3.12-1.6.3rc0` - Python version specific RC tag
+ - `1.6.3rc0` - Semantic version RC tag
  - **Note**: RC releases do NOT receive major.minor (`1.6`) or `latest` tags
 
 **Nightly Builds**:
