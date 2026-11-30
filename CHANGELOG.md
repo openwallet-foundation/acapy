@@ -1,5 +1,32 @@
 # Aries Cloud Agent Python Changelog
 
+## 1.3.7rc0
+
+### November 30, 2026
+
+This release includes updates to the verification of DIF Presentation Exchange, JSON-LD (including `BbsBlsSignatureProof2020`) and SD-JWT presentations, ensuring that the presented data, key binding and disclosures are fully checked against what was signed. It also includes a fix for the handling of adjacent list items in SD-JWT non-selectively disclosable lists, and updates to the dependencies, with the `poetry.lock` file refreshed to use the latest versions of the dependencies.
+
+The release includes the following PRs from the `main` branch cherry-picked into this release:
+
+- Only rewrite blank node terms in BbsBlsSignatureProof2020 [\#4283](https://github.com/openwallet-foundation/acapy/pull/4283) [swcurran](https://github.com/swcurran)
+- Check SD-JWT key binding and disclosures against the signed SD-JWT [\#4282](https://github.com/openwallet-foundation/acapy/pull/4282) [swcurran](https://github.com/swcurran)
+- Ensure verified DIF Presentation Exchange and JSON-LD presentation data is covered by signatures [\#4281](https://github.com/openwallet-foundation/acapy/pull/4281) [swcurran](https://github.com/swcurran)
+- fix: expand adjacent list splices in SD-JWT non-SD list [\#4260](https://github.com/openwallet-foundation/acapy/pull/4260) [shlee1223](https://github.com/shlee1223)
+
+Note that we are nearing the end of life for the 1.3 LTS Branch -- January 2027. Those still using this branch should upgrade as soon as possible to the latest release.
+
+### 1.3.7rc0 Breaking Changes
+
+There are no breaking changes in this release.
+
+### 1.3.7rc0 Categorized List of Pull Requests
+
+- Presentation verification updates (DIF Presentation Exchange, JSON-LD, SD-JWT) and dependency updates
+  - 1.3.lts patch [\#4285](https://github.com/openwallet-foundation/acapy/pull/4285) [jamshale](https://github.com/jamshale)
+
+- Release management pull requests:
+  - 1.3.7rc0 [\#4296](https://github.com/openwallet-foundation/acapy/pull/4296) [swcurran](https://github.com/swcurran)
+
 ## 1.3.6
 
 ### September 15, 2026
