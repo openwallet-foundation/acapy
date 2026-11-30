@@ -1,6 +1,6 @@
 # Aries Cloud Agent Python Changelog
 
-## 1.3.7rc0
+## 1.3.7
 
 ### November 30, 2026
 
@@ -15,16 +15,17 @@ The release includes the following PRs from the `main` branch cherry-picked into
 
 Note that we are nearing the end of life for the 1.3 LTS Branch -- January 2027. Those still using this branch should upgrade as soon as possible to the latest release.
 
-### 1.3.7rc0 Breaking Changes
+### 1.3.7 Breaking Changes
 
 There are no breaking changes in this release.
 
-### 1.3.7rc0 Categorized List of Pull Requests
+### 1.3.7 Categorized List of Pull Requests
 
 - Presentation verification updates (DIF Presentation Exchange, JSON-LD, SD-JWT) and dependency updates
   - 1.3.lts patch [\#4285](https://github.com/openwallet-foundation/acapy/pull/4285) [jamshale](https://github.com/jamshale)
 
 - Release management pull requests:
+  - 1.3.7 [\#4299](https://github.com/openwallet-foundation/acapy/pull/4299) [swcurran](https://github.com/swcurran)
   - 1.3.7rc0 [\#4296](https://github.com/openwallet-foundation/acapy/pull/4296) [swcurran](https://github.com/swcurran)
 
 ## 1.3.6
