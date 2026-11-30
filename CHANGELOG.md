@@ -1,6 +1,6 @@
 # ACA-Py Changelog
 
-## 1.6.3rc0
+## 1.6.3
 
 ### November 30, 2026
 
@@ -23,6 +23,7 @@ There are no breaking changes in this release.
   - 1.6.lts patch [\#4284](https://github.com/openwallet-foundation/acapy/pull/4284) [jamshale](https://github.com/jamshale)
 
 - Release management pull requests:
+  - 1.6.3 [\#4300](https://github.com/openwallet-foundation/acapy/pull/4300) [swcurran](https://github.com/swcurran)
   - 1.6.3rc0 [\#4297](https://github.com/openwallet-foundation/acapy/pull/4297) [swcurran](https://github.com/swcurran)
 
 ## 1.6.2
