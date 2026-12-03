@@ -443,3 +443,49 @@ class TestAnonCredsUpgrade(IsolatedAsyncioTestCase):
                 session, cred_ex_id
             )
             assert retrieved.cred_rev_id == cred_rev_id
+
+    async def test_upgrade_cred_defs_use_their_own_schema(self):
+        schema_a = mock.MagicMock(name="schema_a")
+        schema_b = mock.MagicMock(name="schema_b")
+        schema_upgrade_objs = [
+            anoncreds_upgrade.SchemaUpgradeObj(
+                "schema-a", schema_a, "schema_a", "1.0", "issuer", "sent-schema-a"
+            ),
+            anoncreds_upgrade.SchemaUpgradeObj(
+                "schema-b", schema_b, "schema_b", "1.0", "issuer", "sent-schema-b"
+            ),
+        ]
+        cred_def_upgrade_objs = [
+            mock.MagicMock(
+                cred_def_id="cred-def-a",
+                askar_cred_def=mock.MagicMock(tags={"schema_id": "schema-a"}),
+            ),
+            mock.MagicMock(
+                cred_def_id="cred-def-b",
+                askar_cred_def=mock.MagicMock(tags={"schema_id": "schema-b"}),
+            ),
+        ]
+        txn = mock.MagicMock()
+        txn.commit = mock.CoroutineMock()
+
+        with (
+            mock.patch.object(
+                anoncreds_upgrade,
+                "upgrade_and_delete_schema_records",
+                mock.CoroutineMock(),
+            ),
+            mock.patch.object(
+                anoncreds_upgrade,
+                "upgrade_and_delete_cred_def_records",
+                mock.CoroutineMock(),
+            ) as mock_upgrade_cred_def,
+        ):
+            await anoncreds_upgrade.upgrade_all_records_with_transaction(
+                txn, schema_upgrade_objs, cred_def_upgrade_objs, [], []
+            )
+
+        schema_by_cred_def = {
+            call.args[2].cred_def_id: call.args[1]
+            for call in mock_upgrade_cred_def.call_args_list
+        }
+        assert schema_by_cred_def == {"cred-def-a": schema_a, "cred-def-b": schema_b}
