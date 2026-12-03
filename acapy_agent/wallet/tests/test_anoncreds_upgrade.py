@@ -489,3 +489,33 @@ class TestAnonCredsUpgrade(IsolatedAsyncioTestCase):
             for call in mock_upgrade_cred_def.call_args_list
         }
         assert schema_by_cred_def == {"cred-def-a": schema_a, "cred-def-b": schema_b}
+
+    async def test_schema_upgrade_object_keeps_schema_name_and_version(self):
+        schema_id = "GHjSbphAcdsrZrLjSvsjMp:2:faber-simple:1.1"
+        askar_schema = StorageRecord(
+            SCHEMA_SENT_RECORD_TYPE,
+            schema_id,
+            {
+                "schema_id": schema_id,
+                "schema_issuer_did": "GHjSbphAcdsrZrLjSvsjMp",
+                "schema_name": "faber-simple",
+                "schema_version": "1.1",
+            },
+        )
+        ledger = mock.MagicMock(
+            get_schema=mock.CoroutineMock(return_value={"attrNames": ["name", "age"]})
+        )
+        with mock.patch.object(
+            anoncreds_upgrade, "IndyLedgerRequestsExecutor"
+        ) as mock_executor:
+            mock_executor.return_value.get_ledger_for_identifier = mock.CoroutineMock(
+                return_value=(None, ledger)
+            )
+            upgrade_obj = await anoncreds_upgrade.get_schema_upgrade_object(
+                self.profile, askar_schema.id, askar_schema
+            )
+
+        schema_dict = upgrade_obj.schema.to_dict()
+        assert schema_dict["name"] == "faber-simple"
+        assert schema_dict["version"] == "1.1"
+        assert schema_dict["issuerId"] == "GHjSbphAcdsrZrLjSvsjMp"

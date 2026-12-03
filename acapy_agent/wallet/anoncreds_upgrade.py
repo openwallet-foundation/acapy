@@ -177,8 +177,8 @@ async def get_schema_upgrade_object(
     return SchemaUpgradeObj(
         schema_id,
         Schema.create(
-            schema_id,
             askar_schema.tags.get("schema_name"),
+            askar_schema.tags.get("schema_version"),
             issuer_did,
             schema_from_ledger["attrNames"],
         ),
