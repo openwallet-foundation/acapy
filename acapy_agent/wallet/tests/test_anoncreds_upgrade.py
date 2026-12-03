@@ -490,6 +490,20 @@ class TestAnonCredsUpgrade(IsolatedAsyncioTestCase):
         }
         assert schema_by_cred_def == {"cred-def-a": schema_a, "cred-def-b": schema_b}
 
+    async def test_upgrade_cred_def_without_schema_record_raises(self):
+        cred_def_upgrade_objs = [
+            mock.MagicMock(
+                cred_def_id="cred-def-orphan",
+                askar_cred_def=mock.MagicMock(tags={"schema_id": "missing-schema"}),
+            ),
+        ]
+        txn = mock.MagicMock()
+
+        with self.assertRaisesRegex(ValueError, "cred-def-orphan"):
+            await anoncreds_upgrade.upgrade_all_records_with_transaction(
+                txn, [], cred_def_upgrade_objs, [], []
+            )
+
     async def test_schema_upgrade_object_keeps_schema_name_and_version(self):
         schema_id = "GHjSbphAcdsrZrLjSvsjMp:2:faber-simple:1.1"
         askar_schema = StorageRecord(
