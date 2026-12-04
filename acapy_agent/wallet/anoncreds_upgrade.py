@@ -177,8 +177,8 @@ async def get_schema_upgrade_object(
     return SchemaUpgradeObj(
         schema_id,
         Schema.create(
-            schema_id,
             askar_schema.tags.get("schema_name"),
+            askar_schema.tags.get("schema_version"),
             issuer_did,
             schema_from_ledger["attrNames"],
         ),
@@ -458,11 +458,18 @@ async def upgrade_all_records_with_transaction(
     link_secret: Optional[LinkSecret] = None,
 ) -> None:
     """Upgrade all objects with transaction."""
+    schemas_by_id = {obj.schema_id: obj.schema for obj in schema_upgrade_objs}
     for schema_upgrade_obj in schema_upgrade_objs:
         await upgrade_and_delete_schema_records(txn, schema_upgrade_obj)
     for cred_def_upgrade_obj in cred_def_upgrade_objs:
+        cred_def_schema_id = cred_def_upgrade_obj.askar_cred_def.tags.get("schema_id")
+        if cred_def_schema_id not in schemas_by_id:
+            raise ValueError(
+                f"No schema record found for cred def {cred_def_upgrade_obj.cred_def_id}"
+                f" (schema_id {cred_def_schema_id})"
+            )
         await upgrade_and_delete_cred_def_records(
-            txn, schema_upgrade_obj.schema, cred_def_upgrade_obj
+            txn, schemas_by_id[cred_def_schema_id], cred_def_upgrade_obj
         )
     for rev_reg_def_upgrade_obj in rev_reg_def_upgrade_objs:
         await upgrade_and_delete_rev_reg_def_records(txn, rev_reg_def_upgrade_obj)
