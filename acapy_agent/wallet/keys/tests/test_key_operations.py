@@ -179,3 +179,17 @@ class TestKeyOperations(IsolatedAsyncioTestCase):
         vm.public_key_jwk = None
         with self.assertRaises(MultikeyManagerError):
             multikey_from_verification_method(vm)
+
+    async def test_x25519_key_round_trip(self):
+        async with self.profile.session() as session:
+            manager = MultikeyManager(session=session)
+            created = await manager.create(alg="x25519")
+            assert created["multikey"].startswith("z6LS")
+
+            fetched = await manager.from_multikey(created["multikey"])
+            assert fetched["multikey"] == created["multikey"]
+
+            key = await manager.wallet.get_signing_key(
+                multikey_to_verkey(created["multikey"])
+            )
+            assert key.key_type.key_type == "x25519"
