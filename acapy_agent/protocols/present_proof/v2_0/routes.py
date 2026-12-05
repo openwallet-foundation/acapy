@@ -1416,7 +1416,12 @@ async def present_proof_verify_presentation(request: web.BaseRequest):
     try:
         pres_ex_record = await pres_manager.verify_pres(pres_ex_record)
         result = pres_ex_record.serialize()
-    except (BaseModelError, LedgerError, StorageError) as err:
+    except (
+        BaseModelError,
+        LedgerError,
+        StorageError,
+        V20PresFormatHandlerError,
+    ) as err:
         if pres_ex_record:
             async with profile.session() as session:
                 await pres_ex_record.save_error_state(session, reason=err.roll_up)

@@ -327,7 +327,12 @@ class IndyPresExchangeHandler(V20PresFormatHandler):
             rev_reg_entries,
         ) = await indy_handler.process_pres_identifiers(indy_proof["identifiers"])
 
-        verifier = self._profile.inject(IndyVerifier)
+        verifier = self._profile.inject_or(IndyVerifier)
+        if verifier is None:
+            raise V20PresFormatHandlerError(
+                "Indy proof verification is not available for this wallet. "
+                "An AnonCreds wallet needs the anoncreds presentation format instead."
+            )
         (verified, verified_msgs) = await verifier.verify_presentation(
             indy_proof_request,
             indy_proof,
