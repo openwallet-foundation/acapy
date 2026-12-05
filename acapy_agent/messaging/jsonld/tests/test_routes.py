@@ -13,6 +13,7 @@ from ....resolver.base import DIDMethodNotSupported, DIDNotFound, ResolverError
 from ....resolver.did_resolver import DIDResolver
 from ....tests import mock
 from ....utils.testing import create_test_profile, skip_on_jsonld_url_error
+from ....vc.ld_proofs import DocumentLoader
 from ....wallet.base import BaseWallet
 from ....wallet.did_method import SOV, DIDMethods
 from ....wallet.error import WalletError
@@ -23,6 +24,12 @@ from ..error import (
     DroppedAttributeError,
     MissingVerificationMethodError,
 )
+from .document_loader import custom_document_loader
+
+
+class OfflineDocumentLoader(DocumentLoader):
+    def _load_http_document(self, url: str, options: dict):
+        return custom_document_loader(url, options)
 
 
 @pytest.fixture
@@ -288,6 +295,12 @@ class TestJSONLDRoutes(IsolatedAsyncioTestCase):
         )
         self.context = AdminRequestContext.test_context({}, self.profile)
         self.profile.context.injector.bind_instance(DIDMethods, DIDMethods())
+        # Keep JSON-LD expand/compact off the network so CI flakes on
+        # w3.org context fetches do not fail these route tests.
+        self.profile.context.injector.bind_instance(DIDResolver, DIDResolver([]))
+        self.profile.context.injector.bind_instance(
+            DocumentLoader, OfflineDocumentLoader(self.profile)
+        )
         async with self.profile.session() as session:
             wallet = session.inject(BaseWallet)
             self.did_info = await wallet.create_local_did(SOV, ED25519)
