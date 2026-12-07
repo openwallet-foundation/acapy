@@ -3,7 +3,9 @@
 import json
 from unittest import IsolatedAsyncioTestCase
 
+from ....resolver.did_resolver import DIDResolver
 from ....utils.testing import create_test_profile, skip_on_jsonld_url_error
+from ....vc.ld_proofs import DocumentLoader
 from ....wallet.base import BaseWallet
 from ....wallet.key_type import ED25519
 from .. import credential as test_module
@@ -18,6 +20,12 @@ from . import (
     TEST_VERIFY_OBJS,
     TEST_VERKEY,
 )
+from .document_loader import custom_document_loader
+
+
+class OfflineDocumentLoader(DocumentLoader):
+    def _load_http_document(self, url: str, options: dict):
+        return custom_document_loader(url, options)
 
 
 class TestCredential(IsolatedAsyncioTestCase):
@@ -75,8 +83,11 @@ class TestOps(IsolatedAsyncioTestCase):
                 assert "proof" in result.keys()
                 assert "jws" in result.get("proof", {}).keys()
 
-    @skip_on_jsonld_url_error
     async def test_sign_dropped_attribute_exception(self):
+        self.profile.context.injector.bind_instance(DIDResolver, DIDResolver([]))
+        self.profile.context.injector.bind_instance(
+            DocumentLoader, OfflineDocumentLoader(self.profile)
+        )
         async with self.profile.session() as session:
             for input_ in TEST_SIGN_ERROR_OBJS:
                 with self.assertRaises(DroppedAttributeError) as context:
