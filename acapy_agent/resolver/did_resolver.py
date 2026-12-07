@@ -8,7 +8,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from itertools import chain
-from typing import List, Optional, Sequence, Text, Tuple, Union
+from typing import Any, List, Mapping, Optional, Sequence, Text, Tuple, Union
 
 import pydid
 from pydid import DID, DIDError, DIDUrl, Resource, VerificationMethod
@@ -47,6 +47,7 @@ class DIDResolver:
         service_accept: Optional[Sequence[Text]] = None,
         *,
         timeout: Optional[int] = None,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> Tuple[BaseDIDResolver, dict]:
         """Retrieve doc and return with resolver.
 
@@ -65,6 +66,7 @@ class DIDResolver:
                         profile,
                         did,
                         service_accept,
+                        resolution_options=resolution_options,
                     ),
                     timeout if timeout is not None else self.DEFAULT_TIMEOUT,
                 )
@@ -82,18 +84,32 @@ class DIDResolver:
         service_accept: Optional[Sequence[Text]] = None,
         *,
         timeout: Optional[int] = None,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> dict:
         """Resolve a DID."""
-        _, doc = await self._resolve(profile, did, service_accept, timeout=timeout)
+        _, doc = await self._resolve(
+            profile,
+            did,
+            service_accept,
+            timeout=timeout,
+            resolution_options=resolution_options,
+        )
         return doc
 
     async def resolve_with_metadata(
-        self, profile: Profile, did: Union[str, DID], *, timeout: Optional[int] = None
+        self,
+        profile: Profile,
+        did: Union[str, DID],
+        *,
+        timeout: Optional[int] = None,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> ResolutionResult:
         """Resolve a DID and return the ResolutionResult."""
         resolution_start_time = datetime.now(tz=timezone.utc)
 
-        resolver, doc = await self._resolve(profile, did, timeout=timeout)
+        resolver, doc = await self._resolve(
+            profile, did, timeout=timeout, resolution_options=resolution_options
+        )
 
         time_now = datetime.now(tz=timezone.utc)
         duration = int((time_now - resolution_start_time).total_seconds() * 1000)

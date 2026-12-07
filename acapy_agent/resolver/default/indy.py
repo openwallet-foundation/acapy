@@ -156,6 +156,8 @@ class IndyDIDResolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve an indy DID."""
         multitenant_mgr = profile.inject_or(BaseMultitenantManager)

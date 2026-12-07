@@ -39,6 +39,8 @@ class PeerDID4Resolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve a Key DID."""
         if LONG_PATTERN.match(did):

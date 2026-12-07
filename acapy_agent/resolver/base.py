@@ -4,7 +4,7 @@ import re
 import warnings
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import NamedTuple, Optional, Pattern, Sequence, Text, Union
+from typing import Any, Mapping, NamedTuple, Optional, Pattern, Sequence, Text, Union
 
 from pydid import DID
 
@@ -147,10 +147,13 @@ class BaseDIDResolver(ABC):
         profile: Profile,
         did: Union[str, DID],
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> dict:
         """Resolve a DID using this resolver.
 
-        Handles caching of results.
+        Handles caching of results. ``resolution_options`` carries DID Resolution
+        Options such as versionId / versionTime / versionNumber.
         """
         if isinstance(did, DID):
             did = str(did)
@@ -165,18 +168,35 @@ class BaseDIDResolver(ABC):
         # DID inflates memory for wallets with many short-lived connections
         # while the storage read cost stays low (see #4124).
         skip_cache = did.startswith("did:peer:")
+        options = dict(resolution_options or {})
         cache_key = f"resolver::{type(self).__name__}::{did}"
+        if options:
+            option_key = ",".join(
+                f"{key}={options[key]}"
+                for key in sorted(options)
+                if options[key] is not None
+            )
+            if option_key:
+                cache_key = f"{cache_key}::{option_key}"
+
         cache = profile.inject_or(BaseCache)
         if cache and not skip_cache:
             async with cache.acquire(cache_key) as entry:
                 if entry.result:
                     return entry.result
                 else:
-                    result = await self._resolve(profile, did, service_accept)
+                    result = await self._resolve(
+                        profile,
+                        did,
+                        service_accept,
+                        resolution_options=options or None,
+                    )
                     await entry.set_result(result, ttl=self.DEFAULT_TTL)
                     return result
 
-        return await self._resolve(profile, did, service_accept)
+        return await self._resolve(
+            profile, did, service_accept, resolution_options=options or None
+        )
 
     @abstractmethod
     async def _resolve(
@@ -184,5 +204,7 @@ class BaseDIDResolver(ABC):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> dict:
         """Resolve a DID using this resolver."""

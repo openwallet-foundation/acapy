@@ -32,6 +32,8 @@ class KeyDIDResolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve a Key DID."""
         try:
