@@ -65,6 +65,34 @@ async def test_resolve_x(native_resolver):
 
 
 @pytest.mark.asyncio
+async def test_resolve_skips_cache_for_did_peer():
+    """did:peer resolutions must not populate BaseCache (#4124)."""
+    from ...cache.base import BaseCache
+
+    class PeerDIDResolver(BaseDIDResolver):
+        async def setup(self, context):
+            pass
+
+        @property
+        def supported_did_regex(self):
+            return re.compile("^did:peer:.*$")
+
+        async def _resolve(self, profile, did, accept=None) -> dict:
+            return {"id": did}
+
+    cache = mock.MagicMock(spec=BaseCache)
+    cache.acquire = mock.MagicMock()
+    profile = mock.MagicMock()
+    profile.inject_or = mock.MagicMock(return_value=cache)
+
+    resolver = PeerDIDResolver()
+    result = await resolver.resolve(profile, "did:peer:2.Ez6L...")
+
+    assert result["id"] == "did:peer:2.Ez6L..."
+    cache.acquire.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_supported_methods():
     class TestDIDResolver(BaseDIDResolver):
         async def setup(self, context):

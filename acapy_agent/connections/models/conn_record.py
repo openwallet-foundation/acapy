@@ -155,6 +155,9 @@ class ConnRecord(BaseRecord):
     RECORD_TYPE_INVITATION = "connection_invitation"
     RECORD_TYPE_REQUEST = "connection_request"
     RECORD_TYPE_METADATA = "connection_metadata"
+    # Matches BaseConnectionManager; literals avoid a circular import.
+    RECORD_TYPE_DID_DOC = "did_doc"
+    RECORD_TYPE_DID_KEY = "did_key"
 
     INVITATION_MODE_ONCE = "once"
     INVITATION_MODE_MULTI = "multi"
@@ -527,6 +530,20 @@ class ConnRecord(BaseRecord):
         cache_key = f"connection_target::{self.connection_id}"
         await self.clear_cached_key(session, cache_key)
 
+    @staticmethod
+    def _did_storage_aliases(did: str) -> set[str]:
+        """Return DID forms that may have been used as storage tags.
+
+        Legacy peer docs were sometimes stored unqualified; store_did_document
+        also strips a ``did:sov:`` prefix. Try both shapes when cleaning up.
+        """
+        aliases = {did}
+        if did.startswith("did:sov:"):
+            aliases.add(did[8:])
+        elif ":" not in did:
+            aliases.add(f"did:sov:{did}")
+        return aliases
+
     async def delete_record(self, session: ProfileSession):
         """Perform connection record deletion actions.
 
@@ -553,6 +570,14 @@ class ConnRecord(BaseRecord):
             self.RECORD_TYPE_INVITATION,
             {"connection_id": self.connection_id},
         )
+
+        # Drop DID Document and key-lookup records tied to their DID. These are
+        # connection-scoped leftovers that otherwise accumulate for short-lived
+        # connections (see openwallet-foundation/acapy#4124).
+        if self.their_did:
+            for did in self._did_storage_aliases(self.their_did):
+                await storage.delete_all_records(self.RECORD_TYPE_DID_DOC, {"did": did})
+                await storage.delete_all_records(self.RECORD_TYPE_DID_KEY, {"did": did})
 
     async def abandon(self, session: ProfileSession, *, reason: Optional[str] = None):
         """Set state to abandoned."""

@@ -6,6 +6,7 @@ from ....protocols.out_of_band.v1_0.messages.invitation import InvitationMessage
 from ....protocols.out_of_band.v1_0.messages.service import Service
 from ....storage.base import BaseStorage
 from ....storage.error import StorageNotFoundError
+from ....storage.record import StorageRecord
 from ....utils.testing import create_test_profile
 from ....wallet.key_type import ED25519
 from ..conn_record import ConnRecord
@@ -560,6 +561,59 @@ class TestConnRecord(IsolatedAsyncioTestCase):
                 await storage.find_all_records(
                     ConnRecord.RECORD_TYPE_METADATA,
                     {"connection_id": record.connection_id},
+                )
+                == []
+            )
+
+    async def test_delete_conn_record_deletes_their_did_doc_and_keys(self):
+        async with self.profile.session() as session:
+            record = ConnRecord(
+                my_did=self.test_did,
+                their_did=self.test_target_did,
+            )
+            await record.save(session)
+            storage = session.inject(BaseStorage)
+            await storage.add_record(
+                StorageRecord(
+                    ConnRecord.RECORD_TYPE_DID_DOC,
+                    '{"id": "did:sov:%s"}' % self.test_target_did,
+                    {"did": self.test_target_did},
+                )
+            )
+            await storage.add_record(
+                StorageRecord(
+                    ConnRecord.RECORD_TYPE_DID_KEY,
+                    self.test_target_verkey,
+                    {"did": self.test_target_did, "key": self.test_target_verkey},
+                )
+            )
+            # Also store under did:sov: form (legacy alias)
+            await storage.add_record(
+                StorageRecord(
+                    ConnRecord.RECORD_TYPE_DID_DOC,
+                    '{"id": "did:sov:%s"}' % self.test_target_did,
+                    {"did": f"did:sov:{self.test_target_did}"},
+                )
+            )
+
+            await record.delete_record(session)
+
+            assert (
+                await storage.find_all_records(
+                    ConnRecord.RECORD_TYPE_DID_DOC, {"did": self.test_target_did}
+                )
+                == []
+            )
+            assert (
+                await storage.find_all_records(
+                    ConnRecord.RECORD_TYPE_DID_DOC,
+                    {"did": f"did:sov:{self.test_target_did}"},
+                )
+                == []
+            )
+            assert (
+                await storage.find_all_records(
+                    ConnRecord.RECORD_TYPE_DID_KEY, {"did": self.test_target_did}
                 )
                 == []
             )

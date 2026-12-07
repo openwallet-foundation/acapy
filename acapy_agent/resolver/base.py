@@ -161,9 +161,13 @@ class BaseDIDResolver(ABC):
                 f"{self.__class__.__name__} does not support DID method for: {did}"
             )
 
+        # did:peer documents are static and self-contained. Caching every peer
+        # DID inflates memory for wallets with many short-lived connections
+        # while the storage read cost stays low (see #4124).
+        skip_cache = did.startswith("did:peer:")
         cache_key = f"resolver::{type(self).__name__}::{did}"
         cache = profile.inject_or(BaseCache)
-        if cache:
+        if cache and not skip_cache:
             async with cache.acquire(cache_key) as entry:
                 if entry.result:
                     return entry.result
