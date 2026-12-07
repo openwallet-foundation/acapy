@@ -12,7 +12,7 @@ from ...resolver.did_resolver import DIDResolver
 from ...utils.multiformats import multibase
 from ...wallet.error import WalletError, WalletNotFoundError
 from ..base import BaseWallet
-from ..key_type import BLS12381G2, ED25519, P256, KeyType
+from ..key_type import BLS12381G2, ED25519, P256, X25519, KeyType
 from ..signer_registry import SignerRegistry
 from ..util import b58_to_bytes, bytes_to_b58
 
@@ -27,7 +27,7 @@ ALG_MAPPINGS = {
         "prefix_length": 2,
     },
     "x25519": {
-        "key_type": ED25519,
+        "key_type": X25519,
         "multikey_prefix": "z6LS",
         "prefix_hex": "ec01",
         "prefix_length": 2,
