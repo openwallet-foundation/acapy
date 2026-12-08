@@ -1,5 +1,6 @@
 """Base Class for DID Resolvers."""
 
+import json
 import re
 import warnings
 from abc import ABC, abstractmethod
@@ -24,6 +25,10 @@ class DIDNotFound(ResolverError):
 
 class DIDMethodNotSupported(ResolverError):
     """Raised when no resolver is registered for a given did method."""
+
+
+class ResolutionOptionsNotSupported(ResolverError):
+    """Raised when resolution options are given to a resolver that ignores them."""
 
 
 class ResolverType(Enum):
@@ -80,6 +85,10 @@ class BaseDIDResolver(ABC):
     """Base Class for DID Resolvers."""
 
     DEFAULT_TTL = 3600
+    # Opt in explicitly. Built-in resolvers default to False so plugins that still
+    # use the pre-options resolve/_resolve signatures are not called with the new
+    # keyword, and so versionId/etc. cannot be silently ignored.
+    supports_resolution_options: bool = False
 
     def __init__(self, type_: Optional[ResolverType] = None):
         """Initialize BaseDIDResolver.
@@ -168,16 +177,26 @@ class BaseDIDResolver(ABC):
         # DID inflates memory for wallets with many short-lived connections
         # while the storage read cost stays low (see #4124).
         skip_cache = did.startswith("did:peer:")
-        options = dict(resolution_options or {})
+        options = {
+            key: value
+            for key, value in dict(resolution_options or {}).items()
+            if value is not None
+        }
+        if options and not self.supports_resolution_options:
+            raise ResolutionOptionsNotSupported(
+                f"{type(self).__name__} does not support resolution options "
+                f"{sorted(options)}"
+            )
+
         cache_key = f"resolver::{type(self).__name__}::{did}"
         if options:
-            option_key = ",".join(
-                f"{key}={options[key]}"
-                for key in sorted(options)
-                if options[key] is not None
-            )
-            if option_key:
-                cache_key = f"{cache_key}::{option_key}"
+            # JSON avoids delimiter collisions between option keys/values.
+            options_key = json.dumps(options, sort_keys=True, separators=(",", ":"))
+            cache_key = f"{cache_key}::{options_key}"
+
+        resolve_kwargs = {}
+        if options:
+            resolve_kwargs["resolution_options"] = options
 
         cache = profile.inject_or(BaseCache)
         if cache and not skip_cache:
@@ -186,17 +205,12 @@ class BaseDIDResolver(ABC):
                     return entry.result
                 else:
                     result = await self._resolve(
-                        profile,
-                        did,
-                        service_accept,
-                        resolution_options=options or None,
+                        profile, did, service_accept, **resolve_kwargs
                     )
                     await entry.set_result(result, ttl=self.DEFAULT_TTL)
                     return result
 
-        return await self._resolve(
-            profile, did, service_accept, resolution_options=options or None
-        )
+        return await self._resolve(profile, did, service_accept, **resolve_kwargs)
 
     @abstractmethod
     async def _resolve(

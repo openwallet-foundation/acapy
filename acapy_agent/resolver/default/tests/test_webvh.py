@@ -37,8 +37,9 @@ async def test_supported_did_regex(profile, resolver: WebvhDIDResolver):
 
 @pytest.mark.asyncio
 async def test_resolve(resolver: WebvhDIDResolver, profile: Profile):
-    """Test resolve method."""
-    assert await resolver.resolve(profile, TEST_DID)
+    """Test resolve method against a non-existent example DID."""
+    with pytest.raises(DIDNotFound):
+        await resolver.resolve(profile, TEST_DID)
 
 
 @pytest.mark.asyncio
@@ -157,3 +158,26 @@ async def test_resolve_none_document_raises_not_found(
     ):
         with pytest.raises(DIDNotFound):
             await resolver._resolve(profile, TEST_DID)
+
+
+@pytest.mark.asyncio
+async def test_resolve_error_metadata_raises_not_found(
+    resolver: WebvhDIDResolver, profile: Profile
+):
+    """did_webvh error metadata must not be returned/cached as a document."""
+    mock_result = mock.Mock(spec=WebvhResolutionResult)
+    mock_result.document = None
+    mock_result.document_metadata = None
+    mock_result.resolution_metadata = {"error": "notFound"}
+
+    with mock.patch(
+        "acapy_agent.resolver.default.webvh.resolve_did",
+        new=mock.AsyncMock(return_value=mock_result),
+    ):
+        with pytest.raises(DIDNotFound):
+            await resolver._resolve(profile, TEST_DID)
+
+
+@pytest.mark.asyncio
+async def test_webvh_supports_resolution_options(resolver: WebvhDIDResolver):
+    assert resolver.supports_resolution_options is True

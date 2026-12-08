@@ -95,6 +95,40 @@ async def test_resolve_skips_cache_for_did_peer():
 
 
 @pytest.mark.asyncio
+async def test_resolve_rejects_options_when_unsupported(native_resolver):
+    """Resolvers must not silently ignore version options (#4307 review)."""
+    from ..base import ResolutionOptionsNotSupported
+
+    with pytest.raises(ResolutionOptionsNotSupported):
+        await native_resolver.resolve(
+            None,
+            "did:example:WgWxqztrNooG92RXvxSTWv",
+            resolution_options={"versionId": "1-abc"},
+        )
+
+
+@pytest.mark.asyncio
+async def test_resolve_omits_options_kwarg_for_legacy_plugin_signature():
+    """Plugin resolvers with the old _resolve signature must keep working."""
+
+    class LegacyPluginResolver(BaseDIDResolver):
+        async def setup(self, context):
+            pass
+
+        @property
+        def supported_did_regex(self):
+            return re.compile("^did:plugin:.*$")
+
+        async def _resolve(self, profile, did, service_accept=None) -> dict:
+            return {"id": did}
+
+    profile = mock.MagicMock()
+    profile.inject_or = mock.MagicMock(return_value=None)
+    resolver = LegacyPluginResolver()
+    assert await resolver.resolve(profile, "did:plugin:abc") == {"id": "did:plugin:abc"}
+
+
+@pytest.mark.asyncio
 async def test_supported_methods():
     class TestDIDResolver(BaseDIDResolver):
         async def setup(self, context):

@@ -20,6 +20,7 @@ from .base import (
     DIDMethodNotSupported,
     DIDNotFound,
     ResolutionMetadata,
+    ResolutionOptionsNotSupported,
     ResolutionResult,
     ResolverError,
 )
@@ -58,7 +59,24 @@ class DIDResolver:
             did = str(did)
         else:
             DID.validate(did)
+
+        options = {
+            key: value
+            for key, value in dict(resolution_options or {}).items()
+            if value is not None
+        }
+        options_unsupported = False
         for resolver in await self._match_did_to_resolver(profile, did):
+            # Only pass resolution_options when present and the resolver opts in.
+            # Otherwise plugin resolvers with the old resolve/_resolve signature
+            # raise TypeError and break connections / VC verification / did-rotate.
+            if options and not getattr(resolver, "supports_resolution_options", False):
+                LOGGER.debug(
+                    "Skipping resolver %s; resolution options not supported", resolver
+                )
+                options_unsupported = True
+                continue
+            resolve_kwargs = {"resolution_options": options} if options else {}
             try:
                 LOGGER.debug("Resolving DID %s with %s", did, resolver)
                 document = await asyncio.wait_for(
@@ -66,7 +84,7 @@ class DIDResolver:
                         profile,
                         did,
                         service_accept,
-                        resolution_options=resolution_options,
+                        **resolve_kwargs,
                     ),
                     timeout if timeout is not None else self.DEFAULT_TIMEOUT,
                 )
@@ -75,6 +93,11 @@ class DIDResolver:
             except DIDNotFound:
                 LOGGER.debug("DID %s not found by resolver %s", did, resolver)
 
+        if options_unsupported:
+            raise ResolutionOptionsNotSupported(
+                f"No resolver for DID {did} supports the requested resolution options "
+                f"{sorted(options)}"
+            )
         raise DIDNotFound(f"DID {did} could not be resolved")
 
     async def resolve(

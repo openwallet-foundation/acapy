@@ -8,7 +8,13 @@ from pydid.common import DID_PATTERN
 from ..admin.decorators.auth import tenant_authentication
 from ..admin.request_context import AdminRequestContext
 from ..messaging.models.openapi import OpenAPISchema
-from .base import DIDMethodNotSupported, DIDNotFound, ResolutionResult, ResolverError
+from .base import (
+    DIDMethodNotSupported,
+    DIDNotFound,
+    ResolutionOptionsNotSupported,
+    ResolutionResult,
+    ResolverError,
+)
 from .did_resolver import DIDResolver
 
 
@@ -111,6 +117,8 @@ async def resolve_did(request: web.Request):
         raise web.HTTPNotFound(reason=err.roll_up) from err
     except DIDMethodNotSupported as err:
         raise web.HTTPNotImplemented(reason=err.roll_up) from err
+    except ResolutionOptionsNotSupported as err:
+        raise web.HTTPBadRequest(reason=err.roll_up) from err
     except ResolverError as err:
         raise web.HTTPInternalServerError(reason=err.roll_up) from err
     return web.json_response(result.serialize())

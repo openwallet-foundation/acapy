@@ -134,6 +134,7 @@ async def test_resolver_passes_version_query_options(
     [
         (DIDNotFound, test_module.web.HTTPNotFound),
         (DIDMethodNotSupported, test_module.web.HTTPNotImplemented),
+        (test_module.ResolutionOptionsNotSupported, test_module.web.HTTPBadRequest),
         (ResolverError, test_module.web.HTTPInternalServerError),
     ],
 )

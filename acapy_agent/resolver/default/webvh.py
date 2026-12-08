@@ -17,6 +17,8 @@ from ..base import BaseDIDResolver, DIDNotFound, ResolverType
 class WebvhDIDResolver(BaseDIDResolver):
     """WEBVH DID Resolver."""
 
+    supports_resolution_options = True
+
     def __init__(self):
         """Initialize the WEBVH DID Resolver."""
         super().__init__(ResolverType.NATIVE)
@@ -50,14 +52,11 @@ class WebvhDIDResolver(BaseDIDResolver):
             version_time=options.get("versionTime"),
         )
         if response.resolution_metadata and response.resolution_metadata.get("error"):
-            return response.resolution_metadata
+            error = response.resolution_metadata.get("error")
+            raise DIDNotFound(f"Unable to resolve DID {did} ({error})")
 
-        # did_webvh may return no document for deactivated / missing versions
         if response.document is None:
-            error = (response.resolution_metadata or {}).get("error") or "notFound"
-            raise DIDNotFound(
-                f"Unable to resolve DID {did}" + (f" ({error})" if error else "")
-            )
+            raise DIDNotFound(f"Unable to resolve DID {did} (notFound)")
 
         # Include document_metadata if available from the resolver
         result = response.document
