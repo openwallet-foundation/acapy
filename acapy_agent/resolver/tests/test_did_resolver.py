@@ -78,7 +78,7 @@ class MockResolver(BaseDIDResolver):
     async def setup(self, context):
         pass
 
-    async def _resolve(self, profile, did, accept):
+    async def _resolve(self, profile, did, accept, *, resolution_options=None):
         if isinstance(self.resolved, Exception):
             raise self.resolved
         if isinstance(self.resolved, dict):

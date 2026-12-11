@@ -346,19 +346,25 @@ class LegacyPeerDIDResolver(BaseDIDResolver):
         profile: Profile,
         did: Union[str, DID],
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve a Legacy Peer DID to a DID document by fetching from the wallet.
 
         This overrides the default resolve method so we can take care of caching
         ourselves since we use it for the supports method as well.
         """
-        return await self._resolve(profile, str(did), service_accept)
+        return await self._resolve(
+            profile, str(did), service_accept, resolution_options=resolution_options
+        )
 
     async def _resolve(
         self,
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve Legacy Peer DID to a DID document by fetching from the wallet.
 

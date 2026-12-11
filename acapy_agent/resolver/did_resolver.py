@@ -8,7 +8,7 @@ import asyncio
 import logging
 from datetime import datetime, timezone
 from itertools import chain
-from typing import List, Optional, Sequence, Text, Tuple, Union
+from typing import Any, List, Mapping, Optional, Sequence, Text, Tuple, Union
 
 import pydid
 from pydid import DID, DIDError, DIDUrl, Resource, VerificationMethod
@@ -20,6 +20,7 @@ from .base import (
     DIDMethodNotSupported,
     DIDNotFound,
     ResolutionMetadata,
+    ResolutionOptionsNotSupported,
     ResolutionResult,
     ResolverError,
 )
@@ -47,6 +48,7 @@ class DIDResolver:
         service_accept: Optional[Sequence[Text]] = None,
         *,
         timeout: Optional[int] = None,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> Tuple[BaseDIDResolver, dict]:
         """Retrieve doc and return with resolver.
 
@@ -57,7 +59,24 @@ class DIDResolver:
             did = str(did)
         else:
             DID.validate(did)
+
+        options = {
+            key: value
+            for key, value in dict(resolution_options or {}).items()
+            if value is not None
+        }
+        options_unsupported = False
         for resolver in await self._match_did_to_resolver(profile, did):
+            # Only pass resolution_options when present and the resolver opts in.
+            # Otherwise plugin resolvers with the old resolve/_resolve signature
+            # raise TypeError and break connections / VC verification / did-rotate.
+            if options and not getattr(resolver, "supports_resolution_options", False):
+                LOGGER.debug(
+                    "Skipping resolver %s; resolution options not supported", resolver
+                )
+                options_unsupported = True
+                continue
+            resolve_kwargs = {"resolution_options": options} if options else {}
             try:
                 LOGGER.debug("Resolving DID %s with %s", did, resolver)
                 document = await asyncio.wait_for(
@@ -65,6 +84,7 @@ class DIDResolver:
                         profile,
                         did,
                         service_accept,
+                        **resolve_kwargs,
                     ),
                     timeout if timeout is not None else self.DEFAULT_TIMEOUT,
                 )
@@ -73,6 +93,11 @@ class DIDResolver:
             except DIDNotFound:
                 LOGGER.debug("DID %s not found by resolver %s", did, resolver)
 
+        if options_unsupported:
+            raise ResolutionOptionsNotSupported(
+                f"No resolver for DID {did} supports the requested resolution options "
+                f"{sorted(options)}"
+            )
         raise DIDNotFound(f"DID {did} could not be resolved")
 
     async def resolve(
@@ -82,18 +107,32 @@ class DIDResolver:
         service_accept: Optional[Sequence[Text]] = None,
         *,
         timeout: Optional[int] = None,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> dict:
         """Resolve a DID."""
-        _, doc = await self._resolve(profile, did, service_accept, timeout=timeout)
+        _, doc = await self._resolve(
+            profile,
+            did,
+            service_accept,
+            timeout=timeout,
+            resolution_options=resolution_options,
+        )
         return doc
 
     async def resolve_with_metadata(
-        self, profile: Profile, did: Union[str, DID], *, timeout: Optional[int] = None
+        self,
+        profile: Profile,
+        did: Union[str, DID],
+        *,
+        timeout: Optional[int] = None,
+        resolution_options: Optional[Mapping[str, Any]] = None,
     ) -> ResolutionResult:
         """Resolve a DID and return the ResolutionResult."""
         resolution_start_time = datetime.now(tz=timezone.utc)
 
-        resolver, doc = await self._resolve(profile, did, timeout=timeout)
+        resolver, doc = await self._resolve(
+            profile, did, timeout=timeout, resolution_options=resolution_options
+        )
 
         time_now = datetime.now(tz=timezone.utc)
         duration = int((time_now - resolution_start_time).total_seconds() * 1000)

@@ -32,6 +32,8 @@ class JwkDIDResolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve a DID."""
         if match := self.PATTERN.match(did):

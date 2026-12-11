@@ -49,6 +49,8 @@ class PeerDID3Resolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve a did:peer:3 DID."""
         async with profile.session() as session:

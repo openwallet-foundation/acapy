@@ -115,6 +115,8 @@ class PeerDID1Resolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve Legacy Peer DID to a DID document by fetching from the wallet.
 

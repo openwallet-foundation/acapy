@@ -1,14 +1,20 @@
 """Resolve did document admin routes."""
 
 from aiohttp import web
-from aiohttp_apispec import docs, match_info_schema, response_schema
+from aiohttp_apispec import docs, match_info_schema, querystring_schema, response_schema
 from marshmallow import fields, validate
 from pydid.common import DID_PATTERN
 
 from ..admin.decorators.auth import tenant_authentication
 from ..admin.request_context import AdminRequestContext
 from ..messaging.models.openapi import OpenAPISchema
-from .base import DIDMethodNotSupported, DIDNotFound, ResolutionResult, ResolverError
+from .base import (
+    DIDMethodNotSupported,
+    DIDNotFound,
+    ResolutionOptionsNotSupported,
+    ResolutionResult,
+    ResolverError,
+)
 from .did_resolver import DIDResolver
 
 
@@ -46,8 +52,51 @@ class DIDMatchInfoSchema(OpenAPISchema):
     )
 
 
+class ResolveDIDQueryStringSchema(OpenAPISchema):
+    """DID Resolution Options accepted as query parameters.
+
+    Per DID Core / did:webvh these select a historical version of the document.
+    Kept as HTTP query parameters so the DID path still matches ``DID_PATTERN``.
+    """
+
+    versionId = fields.Str(
+        required=False,
+        metadata={
+            "description": "Resolve a specific DID document version by version id",
+            "example": "1-QmQq6Kg4ZZ1p49id",
+        },
+    )
+    versionTime = fields.Str(
+        required=False,
+        metadata={
+            "description": "Resolve the DID document as of this version time (ISO-8601)",
+            "example": "2024-01-15T12:00:00Z",
+        },
+    )
+    versionNumber = fields.Str(
+        required=False,
+        metadata={
+            "description": "Resolve a specific DID document version by version number",
+            "example": "3",
+        },
+    )
+
+
+def _resolution_options_from_query(query) -> dict:
+    """Build resolution_options mapping from request query parameters."""
+    options = {}
+    if version_id := query.get("versionId"):
+        options["versionId"] = version_id
+    if version_time := query.get("versionTime"):
+        options["versionTime"] = version_time
+    if version_number := query.get("versionNumber"):
+        options["versionNumber"] = version_number
+    return options
+
+
 @docs(tags=["resolver"], summary="Retrieve doc for requested did")
 @match_info_schema(DIDMatchInfoSchema())
+@querystring_schema(ResolveDIDQueryStringSchema())
 @response_schema(ResolutionResultSchema(), 200)
 @tenant_authentication
 async def resolve_did(request: web.Request):
@@ -55,16 +104,21 @@ async def resolve_did(request: web.Request):
     context: AdminRequestContext = request["context"]
 
     did = request.match_info["did"]
+    resolution_options = _resolution_options_from_query(request.query)
     try:
         async with context.profile.session() as session:
             resolver = session.inject(DIDResolver)
         result: ResolutionResult = await resolver.resolve_with_metadata(
-            context.profile, did
+            context.profile,
+            did,
+            resolution_options=resolution_options or None,
         )
     except DIDNotFound as err:
         raise web.HTTPNotFound(reason=err.roll_up) from err
     except DIDMethodNotSupported as err:
         raise web.HTTPNotImplemented(reason=err.roll_up) from err
+    except ResolutionOptionsNotSupported as err:
+        raise web.HTTPBadRequest(reason=err.roll_up) from err
     except ResolverError as err:
         raise web.HTTPInternalServerError(reason=err.roll_up) from err
     return web.json_response(result.serialize())

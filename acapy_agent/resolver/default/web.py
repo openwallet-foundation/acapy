@@ -52,6 +52,8 @@ class WebDIDResolver(BaseDIDResolver):
         profile: Profile,
         did: str,
         service_accept: Optional[Sequence[Text]] = None,
+        *,
+        resolution_options=None,
     ) -> dict:
         """Resolve did:web DIDs."""
         url = self.__transform_to_url(did)

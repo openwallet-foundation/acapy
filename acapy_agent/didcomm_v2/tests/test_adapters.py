@@ -17,14 +17,20 @@ class MockDIDResolver(BaseDIDResolver):
     async def setup(self, context: InjectionContext):
         return await super().setup(context)
 
-    async def _resolve(self, profile, did):
-        return await self.resolve(profile, did)
+    async def _resolve(
+        self, profile, did, service_accept=None, *, resolution_options=None
+    ):
+        return await self.resolve(
+            profile, did, service_accept, resolution_options=resolution_options
+        )
 
     async def resolve(
         self,
         profile,
         did,
         service_accept=None,
+        *,
+        resolution_options=None,
     ):
         return {"did": did, "test": "didDoc"}
 

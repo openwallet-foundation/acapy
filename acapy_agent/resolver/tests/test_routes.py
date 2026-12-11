@@ -87,7 +87,45 @@ async def test_resolver(profile, mock_resolver, mock_response: mock.MagicMock, d
         headers={"x-api-key": "secret-key"},
     )
     await test_module.resolve_did(request)
-    # TODO: test http response codes
+    mock_resolver.resolve_with_metadata.assert_called_once_with(
+        profile,
+        "did:ethr:mainnet:0xb9c5714089478a327f09197987f16f9e5d936e8a",
+        resolution_options=None,
+    )
+
+
+@pytest.mark.asyncio
+async def test_resolver_passes_version_query_options(
+    profile, mock_resolver, mock_response
+):
+    profile.context.injector.bind_instance(DIDResolver, mock_resolver)
+    context = AdminRequestContext.test_context({}, profile)
+
+    request_dict = {
+        "context": context,
+        "outbound_message_router": mock.CoroutineMock(),
+    }
+    request = mock.MagicMock(
+        match_info={"did": "did:webvh:example.com:abc"},
+        query={
+            "versionId": "1-abc",
+            "versionTime": "2024-01-15T12:00:00Z",
+            "versionNumber": "3",
+        },
+        json=mock.CoroutineMock(return_value={}),
+        __getitem__=lambda _, k: request_dict[k],
+        headers={"x-api-key": "secret-key"},
+    )
+    await test_module.resolve_did(request)
+    mock_resolver.resolve_with_metadata.assert_called_once_with(
+        profile,
+        "did:webvh:example.com:abc",
+        resolution_options={
+            "versionId": "1-abc",
+            "versionTime": "2024-01-15T12:00:00Z",
+            "versionNumber": "3",
+        },
+    )
 
 
 @pytest.mark.asyncio
@@ -96,6 +134,7 @@ async def test_resolver(profile, mock_resolver, mock_response: mock.MagicMock, d
     [
         (DIDNotFound, test_module.web.HTTPNotFound),
         (DIDMethodNotSupported, test_module.web.HTTPNotImplemented),
+        (test_module.ResolutionOptionsNotSupported, test_module.web.HTTPBadRequest),
         (ResolverError, test_module.web.HTTPInternalServerError),
     ],
 )
