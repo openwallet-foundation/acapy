@@ -38,17 +38,28 @@ class DocumentLoader:
         self._event_loop = asyncio.get_event_loop()
 
     async def _load_did_document(self, did: str, options: dict):
-        # Resolver expects plain did without path, query, etc...
-        # DIDUrl throws error if it contains no path, query etc...
-        # This makes sure we get a plain did
-        did = DIDUrl.parse(did).did if DIDUrl.is_valid(did) else did
+        # Resolver expects a plain DID plus optional version resolution options from
+        # the DID URL query (versionId / versionTime / versionNumber).
+        from ...resolver.did_resolver import resolution_options_from_query
 
-        did_document = await self.resolver.resolve(self.profile, did)
+        resolution_options = None
+        document_url = did
+        if DIDUrl.is_valid(did):
+            parsed = DIDUrl.parse(did)
+            document_url = parsed.did
+            resolution_options = resolution_options_from_query(parsed.query) or None
+            did = parsed.did
+
+        did_document = await self.resolver.resolve(
+            self.profile,
+            did,
+            resolution_options=resolution_options,
+        )
 
         document = {
             "contentType": "application/ld+json",
             "contextUrl": None,
-            "documentUrl": did,
+            "documentUrl": document_url,
             "document": did_document,
         }
 

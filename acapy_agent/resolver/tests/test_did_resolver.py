@@ -13,6 +13,7 @@ from ..base import (
     DIDMethodNotSupported,
     DIDNotFound,
     ResolutionMetadata,
+    ResolutionOptionsNotSupported,
     ResolutionResult,
     ResolverError,
     ResolverType,
@@ -64,12 +65,21 @@ TEST_METHOD_SPECIFIC_IDS = [
 
 
 class MockResolver(BaseDIDResolver):
-    def __init__(self, supported_methods, resolved=None, native: bool = False):
+    def __init__(
+        self,
+        supported_methods,
+        resolved=None,
+        native: bool = False,
+        *,
+        supports_resolution_options: bool = False,
+    ):
         super().__init__(ResolverType.NATIVE if native else ResolverType.NON_NATIVE)
         self._did_regex = re.compile(
             "^did:(?:{}):.*$".format("|".join(supported_methods))
         )
         self.resolved = resolved
+        self.supports_resolution_options = supports_resolution_options
+        self.last_resolution_options = None
 
     @property
     def supported_did_regex(self) -> Pattern:
@@ -79,6 +89,7 @@ class MockResolver(BaseDIDResolver):
         pass
 
     async def _resolve(self, profile, did, accept, *, resolution_options=None):
+        self.last_resolution_options = resolution_options
         if isinstance(self.resolved, Exception):
             raise self.resolved
         if isinstance(self.resolved, dict):
@@ -153,6 +164,29 @@ async def test_dereference(resolver, profile):
     expected: dict = DOC["verificationMethod"][0]
     actual: VerificationMethod = await resolver.dereference(profile, url)
     assert expected == actual.serialize()
+
+
+@pytest.mark.asyncio
+async def test_dereference_forwards_version_query_options(profile):
+    """DID URL version query selects the document; fragment lookup drops the query."""
+    mock = MockResolver(
+        ["example"],
+        DIDDocument.deserialize(DOC),
+        supports_resolution_options=True,
+    )
+    resolver = DIDResolver([mock])
+    url = "did:example:1234abcd?versionId=1-abc#4"
+    actual = await resolver.dereference(profile, url)
+    assert mock.last_resolution_options == {"versionId": "1-abc"}
+    assert actual.serialize() == DOC["verificationMethod"][0]
+
+
+@pytest.mark.asyncio
+async def test_dereference_version_query_unsupported_raises(profile):
+    mock = MockResolver(["example"], DIDDocument.deserialize(DOC))
+    resolver = DIDResolver([mock])
+    with pytest.raises(ResolutionOptionsNotSupported):
+        await resolver.dereference(profile, "did:example:1234abcd?versionId=1-abc#4")
 
 
 @pytest.mark.asyncio
