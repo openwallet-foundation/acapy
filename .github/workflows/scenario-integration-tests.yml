@@ -24,8 +24,8 @@ jobs:
       contents: read
       pull-requests: read
       checks: write
-    # Run on openwallet-foundation and non-draft PRs or on non-PR events
-    if: (github.repository == 'openwallet-foundation/acapy') && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name != 'pull_request'))
+    # Run on digital-credential-frameworks and non-draft PRs or on non-PR events
+    if: (github.repository == 'digital-credential-frameworks/acapy') && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name != 'pull_request'))
     steps:
       - name: checkout-acapy
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

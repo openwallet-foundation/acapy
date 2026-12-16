@@ -10,7 +10,7 @@ jobs:
   CodeQL-Build:
     # CodeQL runs on ubuntu-latest and windows-latest
     runs-on: ubuntu-latest
-    if: (github.event_name == 'pull_request' && github.repository == 'openwallet-foundation/acapy') || (github.event_name != 'pull_request')
+    if: (github.event_name == 'pull_request' && github.repository == 'digital-credential-frameworks/acapy') || (github.event_name != 'pull_request')
 
     permissions:
       contents: read
