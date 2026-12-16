@@ -39,8 +39,8 @@ def step_impl(context, agent_name, did_role):
         "ENDORSER" if did_role == "ENDORSER" else "",
     )
 
-    # make the new did the wallet's public did
-    retries = 5
+    # make the new did the wallet's public did, allowing time for the ledger write
+    retries = 15
     for retry in range(retries):
         async_sleep(1.0)
         published_did = agent_container_POST(
@@ -49,7 +49,7 @@ def step_impl(context, agent_name, did_role):
             params={"did": created_did["result"]["did"]},
             raise_error=retries - 1 == retry,
         )
-        if "result" in published_did or "txn" in published_did:
+        if published_did and ("result" in published_did or "txn" in published_did):
             break
 
     if "result" in published_did:
