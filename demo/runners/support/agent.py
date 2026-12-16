@@ -1216,7 +1216,8 @@ class DemoAgent:
                 repr_json(response),
             )
             return response
-        except ClientError as e:
+        except Exception as e:
+            # admin_request re-raises HTTP errors as plain Exceptions
             self.log(f"Error during POST {path}: {str(e)}")
             if not raise_error:
                 return None
