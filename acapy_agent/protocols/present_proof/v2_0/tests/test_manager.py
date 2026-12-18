@@ -1387,6 +1387,85 @@ class TestV20PresManager(IsolatedAsyncioTestCase):
             save_ex.assert_called_once()
             assert px_rec_out.state == (V20PresExRecord.STATE_PRESENTATION_RECEIVED)
 
+    def _connectionless_pres_fixture(self, state):
+        pres_request = V20PresRequest(
+            formats=[
+                V20PresFormat(
+                    attach_id="indy",
+                    format_=ATTACHMENT_FORMAT[PRES_20_REQUEST][
+                        V20PresFormat.Format.INDY.api
+                    ],
+                )
+            ],
+            request_presentations_attach=[
+                AttachDecorator.data_base64(INDY_PROOF_REQ_NAME, ident="indy")
+            ],
+        )
+        pres = V20Pres(
+            formats=[
+                V20PresFormat(
+                    attach_id="indy",
+                    format_=ATTACHMENT_FORMAT[PRES_20][V20PresFormat.Format.INDY.api],
+                )
+            ],
+            presentations_attach=[AttachDecorator.data_base64(INDY_PROOF, ident="indy")],
+        )
+        pres.assign_thread_id("thread-id")
+        px_rec = V20PresExRecord(
+            pres_ex_id="pres-ex-id",
+            thread_id="thread-id",
+            role=V20PresExRecord.ROLE_VERIFIER,
+            state=state,
+            pres_request=pres_request.serialize(),
+        )
+        return pres, px_rec
+
+    async def test_receive_pres_connectionless_first_presentation(self):
+        pres, px_rec = self._connectionless_pres_fixture(
+            V20PresExRecord.STATE_REQUEST_SENT
+        )
+        oob_record = mock.MagicMock()
+
+        with (
+            mock.patch.object(V20PresExRecord, "save", autospec=True) as save_ex,
+            mock.patch.object(
+                V20PresExRecord, "retrieve_by_tag_filter", autospec=True
+            ) as retrieve_ex,
+        ):
+            retrieve_ex.side_effect = [px_rec]
+            px_rec_out = await self.manager.receive_pres(pres, None, oob_record)
+            assert retrieve_ex.call_args.args[2] == {
+                "role": V20PresExRecord.ROLE_VERIFIER,
+                "connection_id": None,
+            }
+            save_ex.assert_called_once()
+            assert px_rec_out.state == V20PresExRecord.STATE_PRESENTATION_RECEIVED
+
+    async def test_receive_pres_connectionless_rejects_second_presentation(self):
+        for state in (
+            V20PresExRecord.STATE_PRESENTATION_RECEIVED,
+            V20PresExRecord.STATE_DONE,
+        ):
+            with self.subTest(state=state):
+                pres, px_rec = self._connectionless_pres_fixture(state)
+                first_pres = mock.MagicMock()
+                px_rec._pres = first_pres
+                oob_record = mock.MagicMock()
+
+                with (
+                    mock.patch.object(V20PresExRecord, "save", autospec=True) as save_ex,
+                    mock.patch.object(
+                        V20PresExRecord, "retrieve_by_tag_filter", autospec=True
+                    ) as retrieve_ex,
+                ):
+                    retrieve_ex.side_effect = [px_rec]
+                    with self.assertRaises(V20PresManagerError) as context:
+                        await self.manager.receive_pres(pres, None, oob_record)
+                    assert "Presentation already received" in str(context.exception)
+                    save_ex.assert_not_called()
+                    assert px_rec.state == state
+                    assert px_rec._pres is first_pres
+
     async def test_receive_pres_receive_pred_value_mismatch_punt_to_indy(self):
         connection_record = mock.MagicMock(connection_id=CONN_ID)
         pres_proposal = V20PresProposal(
