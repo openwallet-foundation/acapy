@@ -40,6 +40,22 @@ def resolution_options_from_query(
     return {key: query[key] for key in VERSION_RESOLUTION_OPTION_KEYS if key in query}
 
 
+def query_without_version_options(query: Optional[Mapping[str, Any]]) -> str:
+    """Return a DID URL query string with version selectors removed."""
+    if not query:
+        return ""
+    kept = [
+        (key, value)
+        for key, value in query.items()
+        if key not in VERSION_RESOLUTION_OPTION_KEYS and value is not None
+    ]
+    if not kept:
+        return ""
+    from urllib.parse import urlencode
+
+    return "?" + urlencode(kept, doseq=True)
+
+
 class DIDResolver:
     """did resolver singleton."""
 
@@ -204,6 +220,9 @@ class DIDResolver:
             document = None
 
         resolution_options = resolution_options_from_query(parsed.query)
+        # A supplied document is the latest unless the URL asks for a version.
+        if resolution_options:
+            document = None
         if not document:
             doc_dict = await self.resolve(
                 profile,
@@ -213,16 +232,13 @@ class DIDResolver:
             document = pydid.deserialize_document(doc_dict)
 
         # Version query params select the document; they are not part of verification
-        # method ids inside that document. Look up by DID + fragment (+ path) only.
+        # method ids inside that document. Keep any other query parameters.
         lookup = parsed
         if resolution_options and parsed.did:
-            if parsed.fragment:
-                path = parsed.path or ""
-                lookup = DIDUrl.parse(f"{parsed.did}{path}#{parsed.fragment}")
-            elif parsed.path:
-                lookup = DIDUrl.parse(f"{parsed.did}{parsed.path}")
-            else:
-                lookup = DIDUrl.parse(parsed.did)
+            query = query_without_version_options(parsed.query)
+            path = parsed.path or ""
+            fragment = f"#{parsed.fragment}" if parsed.fragment else ""
+            lookup = DIDUrl.parse(f"{parsed.did}{path}{query}{fragment}")
 
         try:
             return document.dereference(lookup)

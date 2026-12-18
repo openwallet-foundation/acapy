@@ -182,6 +182,35 @@ async def test_dereference_forwards_version_query_options(profile):
 
 
 @pytest.mark.asyncio
+async def test_dereference_version_query_keeps_other_query_params(profile):
+    """Non-version query parameters stay on the lookup URL."""
+    from ..did_resolver import query_without_version_options
+
+    assert (
+        query_without_version_options(
+            {"versionId": "1-abc", "foo": "bar", "service": "hub"}
+        )
+        == "?foo=bar&service=hub"
+    )
+
+
+@pytest.mark.asyncio
+async def test_dereference_version_query_reresolves_supplied_document(profile):
+    """A supplied document must not skip version resolution."""
+    mock = MockResolver(
+        ["example"],
+        DIDDocument.deserialize(DOC),
+        supports_resolution_options=True,
+    )
+    resolver = DIDResolver([mock])
+    supplied = DIDDocument.deserialize(DOC)
+    url = "did:example:1234abcd?versionId=1-abc#4"
+    actual = await resolver.dereference(profile, url, document=supplied)
+    assert mock.last_resolution_options == {"versionId": "1-abc"}
+    assert actual.serialize() == DOC["verificationMethod"][0]
+
+
+@pytest.mark.asyncio
 async def test_dereference_version_query_unsupported_raises(profile):
     mock = MockResolver(["example"], DIDDocument.deserialize(DOC))
     resolver = DIDResolver([mock])
