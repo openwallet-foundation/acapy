@@ -2,8 +2,8 @@
 
 import asyncio
 import concurrent.futures
-from typing import Callable
-
+from copy import deepcopy
+from typing import Any, Callable
 import nest_asyncio
 from pydid.did_url import DIDUrl
 from pyld.documentloader import requests
@@ -44,10 +44,18 @@ class DocumentLoader:
 
         resolution_options = None
         document_url = did
+        version_query = ""
+        plain_did = did
         if DIDUrl.is_valid(did):
             parsed = DIDUrl.parse(did)
+            plain_did = parsed.did
             document_url = parsed.did
             resolution_options = resolution_options_from_query(parsed.query) or None
+            if resolution_options:
+                # Keep the requested query on document ids so JSON-LD framing of a
+                # versioned verification method can find the historical key.
+                version_query = _raw_query(did)
+                document_url = did
             did = parsed.did
 
         did_document = await self.resolver.resolve(
@@ -55,6 +63,10 @@ class DocumentLoader:
             did,
             resolution_options=resolution_options,
         )
+        if version_query:
+            did_document = _qualify_document_ids(
+                deepcopy(did_document), plain_did, version_query
+            )
 
         document = {
             "contentType": "application/ld+json",
@@ -116,6 +128,40 @@ class DocumentLoader:
         document = loop.run_until_complete(coroutine)
 
         return document
+
+
+def _raw_query(did_url: str) -> str:
+    """Return the query string, including '?', from a DID URL."""
+    if "?" not in did_url:
+        return ""
+    query = did_url.split("?", 1)[1].split("#", 1)[0]
+    return f"?{query}" if query else ""
+
+
+def _qualify_id(value: str, did: str, query: str) -> str:
+    """Insert a version query into a DID or DID URL for the resolved DID."""
+    if value == did:
+        return f"{did}{query}"
+    if value.startswith(f"{did}#") or value.startswith(f"{did}/"):
+        rest = value[len(did) :]
+        if "#" in rest:
+            path, fragment = rest.split("#", 1)
+            return f"{did}{path}{query}#{fragment}"
+        return f"{did}{rest}{query}"
+    return value
+
+
+def _qualify_document_ids(node: Any, did: str, query: str) -> Any:
+    """Rewrite DID identifiers in a resolved document to include the version query."""
+    if isinstance(node, dict):
+        return {
+            key: _qualify_document_ids(value, did, query) for key, value in node.items()
+        }
+    if isinstance(node, list):
+        return [_qualify_document_ids(value, did, query) for value in node]
+    if isinstance(node, str):
+        return _qualify_id(node, did, query)
+    return node
 
 
 DocumentLoaderMethod = Callable[[str, dict], dict]
