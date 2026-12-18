@@ -4,6 +4,7 @@ import asyncio
 import concurrent.futures
 from copy import deepcopy
 from typing import Any, Callable
+
 import nest_asyncio
 from pydid.did_url import DIDUrl
 from pyld.documentloader import requests
