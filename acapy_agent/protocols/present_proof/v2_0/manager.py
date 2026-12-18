@@ -357,6 +357,18 @@ class V20PresManager:
                 },
             )
 
+        # A presentation request takes one presentation. In a connectionless (OOB)
+        # exchange the record is matched by thread id alone, so anyone holding the
+        # invitation could otherwise replace a presentation that was already received.
+        if pres_ex_record.state in (
+            V20PresExRecord.STATE_PRESENTATION_RECEIVED,
+            V20PresExRecord.STATE_DONE,
+        ):
+            raise V20PresManagerError(
+                f"Presentation already received for presentation exchange "
+                f"{pres_ex_record.pres_ex_id} (state: {pres_ex_record.state})"
+            )
+
         # Save connection id (if it wasn't already present)
         if connection_record:
             pres_ex_record.connection_id = connection_record.connection_id
